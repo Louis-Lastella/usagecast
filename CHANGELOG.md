@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 3.18.0 - 2026-11-30
+
+- Background jobs without a progress file are titled after the session that started them instead of the raw shell
+  command; the command moves, shortened, into the grey line below. `/api/summary` uses the same name.
+
 ## 3.17.3 - 2026-11-27
 
 - The homelab mascot's fans spin five times faster (calm 0.8 s, busy 0.4 s, tight 0.2 s per turn).

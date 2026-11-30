@@ -2169,11 +2169,14 @@ def jobs(now=None, hs=None):
         if rows:
             with at_home(h):
                 try:
-                    ci = chat_index(connect())
+                    c = connect()
+                    own = tuple({r["owner"] for r in rows if r["owner"]})
+                    ci = chat_index(c)
+                    ti = dict(c.execute(f"select id, title from sessions where id in ({','.join('?' * len(own))})", own)) if own else {}
                 except sqlite3.Error:
-                    ci = {}
-            for r in rows:
-                r["platform"], r["chat"] = ci.get(r["owner"], (None, None))
+                    ci, ti = {}, {}
+            for r in rows:   # title = the starting session's title: Hermes gives background processes no name of their own
+                r["platform"], r["chat"], r["title"] = *ci.get(r["owner"], (None, None)), ti.get(r["owner"])
         out += rows
     return sorted(out, key=lambda r: r["since"])
 
@@ -2238,7 +2241,9 @@ def job_row(j, p, now, big=False):
     the session that started it (Right now). big: on that session's page, the last image in full card width instead."""
     g = j["prog"] or {}
     sh, end, left = g.get("share"), g.get("end"), job_left(j, now)
-    meta = [e(bot_chat(j)) if j["owner"] and j["chat"] else "", e(str(g.get("step") or "")[:60]),
+    name, cmd = g.get("title") or j.get("title") or j["cmd"], j["cmd"]
+    meta = [e(bot_chat(j)) if j["owner"] and j["chat"] else "", e(cmd if len(cmd) <= 40 else cmd[:39] + "…") if cmd != name else "",
+            e(str(g.get("step") or "")[:60]),
             e(str(g.get("detail") or "")[:40]), "" if end else tr("live.for", d=dur(now - j["since"])),
             tr("live.left", d=dur(left)) if left else ""]
     src = f'/job/{quote(g["name"])}.img?a={quote(j["agent"])}&amp;v={g["iv"]}' if g.get("iv") else ""
@@ -2246,7 +2251,7 @@ def job_row(j, p, now, big=False):
     bar = f'<span class="meter{" hot" if end in ("failed", "stopped") else ""}"><i style="width:{sh * 100:.1f}%"></i></span>' if sh is not None else ""
     v = tr(f"live.job.{end}") if end else f"{nf(sh * 100)} %" if sh is not None else ""
     tag, href = ("a", f' href="/s/{quote(j["owner"])}?p={e(p)}"') if j["owner"] and not big else ("div", "")
-    return (f'<{tag} class="job bg"{href}>{img}<span class="run"><span class="fname">{e(str(g.get("title") or j["cmd"])[:70])}</span>'
+    return (f'<{tag} class="job bg"{href}>{img}<span class="run"><span class="fname">{e(str(name)[:70])}</span>'
             f'<span class="why">{" · ".join(x for x in meta if x)}</span>{bar}</span><span class="v{" hot" if end in ("failed", "stopped") else ""}">{v}</span></{tag}>'
         + (f'<img class="shot" src="{src}" alt="{e(str(g.get("title") or ""))}">' if src and big else ""))
 
@@ -2293,7 +2298,7 @@ def summary_jobs(J, now):
     for j in J:
         g = j["prog"] or {}
         sh, left = g.get("share"), job_left(j, now)
-        row = {"name": str(g.get("title") or g.get("name") or j["cmd"])[:40], "pct": None if sh is None else int(sh * 100),
+        row = {"name": str(g.get("title") or g.get("name") or j.get("title") or j["cmd"])[:40], "pct": None if sh is None else int(sh * 100),
                "eta_s": None if left is None else round(left)}
         if not g.get("end"):
             out.append(row)
@@ -4223,6 +4228,10 @@ def selftest_v4():
         assert pc_online("nope", "box-1") is None and pc_online("", "box-1") is None and pc_online("[]", "box-1") is None
         assert pc_online('{"Peer": {"a": 1}}', "box-1") is None and pc_online(ts(("", True)), "") is None
         assert isinstance(NET_WATCH[2], str), "NET_WATCH shadowed: net_loop would die on its first round"
+        bare = dict(J[0], prog=None, cmd="sleep 400; W=$(find ~/x -name winps.sh | head -1); for i in 1 2 3")   # no progress file
+        assert J[0]["title"] == "Work" and summary_jobs([bare], t0)[0]["name"] == "Work"
+        row_ = job_row(bare, "w", t0)
+        assert '<span class="fname">Work</span>' in row_ and "sleep 400; W=$(find ~/x -name winps.sh …" in row_, row_
         big_ = job_row(J[0], "w", t0, True)
         assert 'class="shot"' in big_ and "href" not in big_ and "thumb" not in big_ and "{" not in big_
         (hp / "big.png").write_bytes(b"0" * (IMG_MAX + 1))
