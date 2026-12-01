@@ -78,9 +78,9 @@ python3 tools/progress.py set render --state done
 **Mehrere Konten:** Die Limit-Karte zeigt zuerst alle Konten zusammen als eins (Mittelwert, nächster Reset); "2 Konten"
 klappt jedes Konto einzeln auf, und das Gerät merkt sich, ob es offen war.
 
-**Maskottchen:** Neben der großen Wochenzahl sitzt ein animierter Begleiter: Terminal, Debug-Ente, Server-Rack, Kaffee
-oder Bot. Er folgt dem 5-Stunden-Fenster (ohne eins der Woche) und hat vier Stimmungen, je nachdem wie voll das Fenster
-ist: ruhig, beschäftigt ab 50 %, knapp ab 85 % (oder knappe Prognose) und schlafend am Limit. Kaffeestand und Bot-Akku zeigen, was übrig ist. Er folgt hell und
+**Maskottchen:** Neben der großen Wochenzahl sitzt ein animierter Begleiter: Terminal, Debug-Ente, Server-Rack, Kaffee,
+Bot, Pixelkerl, Token-Fresser, Hamster im Laufrad oder Büroklammer. Er folgt dem 5-Stunden-Fenster (ohne eins der Woche) und hat vier Stimmungen, je nachdem wie voll das Fenster
+ist: ruhig, beschäftigt ab 50 %, knapp ab 85 % (oder knappe Prognose) und schlafend am Limit. Kaffeestand, Bot-Akku und die Punkte des Token-Fressers zeigen, was übrig ist. Er folgt hell und
 dunkel und steht still bei reduzierter Bewegung. Auswählen oder ausschalten unter Einstellungen > Darstellung.
 
 **Sofortiger Wechsel:** Tabs, Zeiträume und Zeilen tauschen die Seite an Ort und Stelle. Die letzten 30 Seiten bleiben

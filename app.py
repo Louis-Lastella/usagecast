@@ -4913,9 +4913,9 @@ def selftest():
         for lg in LOC:
             _req.lang = lg
             pk = page_settings({}, "look")
-            assert pk.count('name="pet"') == 6 and 'name="pet" value="duck" checked' in pk, lg
+            assert pk.count('name="pet"') == 10 and 'name="pet" value="duck" checked' in pk, lg
             names = [tr("set.pet." + k) for k in ("off", *PETS)]
-            assert len(set(names)) == 6 and all(f"<b>{n}</b>" in pk for n in names), (lg, names)
+            assert len(set(names)) == 10 and all(f"<b>{n}</b>" in pk for n in names), (lg, names)
         _req.lang, SET["pet"] = "en", DEFAULTS["pet"]
         srv.shutdown()
         LAST_PUSH.update(at=time.time(), ok=False, reply="<x>")

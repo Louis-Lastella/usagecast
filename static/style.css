@@ -146,6 +146,24 @@ svg.spark .w{stroke:var(--acc)}svg.spark .fcl{stroke:var(--acc);stroke-dasharray
 @keyframes pet-pkt{to{stroke-dashoffset:-14}}.pet-pkt2{animation:pet-pkt 2s linear infinite}.pet-pkt1{animation:pet-pkt 1s linear infinite}
 @keyframes pet-rise{0%{transform:translateY(4px);opacity:0}40%{opacity:1}100%{transform:translateY(-10px);opacity:0}}.pet-heat,.pet-steam1{animation:pet-rise 1s ease-out infinite}.pet-steam2{animation:pet-rise 2s ease-out infinite}
 @keyframes pet-stir{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}.pet-stir{animation:pet-stir 1s ease-in-out infinite}
+.pet .pet-pixel-star,.pet .pet-eater-up,.pet .pet-eater-lo{transform-box:view-box;transform-origin:0 0}
+@keyframes pet-pixel-star{0%{transform:rotate(0) scale(1)}50%{transform:rotate(30deg) scale(.6)}100%{transform:rotate(60deg) scale(1)}}.pet-pixel-star{animation:pet-pixel-star 1s linear infinite}
+@keyframes pet-pixel-tap{0%,50%,100%{transform:none}25%{transform:translateY(-4px)}}.pet-pixel-tap{animation:pet-pixel-tap .5s ease-in-out infinite}
+@keyframes pet-pixel-run{0%,100%{transform:translateX(-5px)}50%{transform:translateX(5px)}}.pet-pixel-run{animation:pet-pixel-run .5s ease-in-out infinite}
+@keyframes pet-eater-up{0%,100%{transform:rotate(0)}35%{transform:rotate(-34deg)}}.pet-eater-up{animation:pet-eater-up 1s ease-in-out infinite}
+@keyframes pet-eater-lo{0%,100%{transform:rotate(0)}35%{transform:rotate(34deg)}}.pet-eater-lo{animation:pet-eater-lo 1s ease-in-out infinite}
+@keyframes pet-eater-row{to{transform:translateX(-9px)}}.pet-eater-row{animation:pet-eater-row 1s linear infinite}
+@keyframes pet-eater-gulp{to{transform:translateX(-10px)}}.pet-eater-gulp{animation:pet-eater-gulp 1s ease-in infinite}
+@keyframes pet-eater-tail{0%{opacity:0}60%,100%{opacity:1}}.pet-eater-tail{animation:pet-eater-tail 1s linear infinite}
+.pet .pet-hamster-w1,.pet .pet-hamster-w2,.pet .pet-hamster-w3{transform-box:view-box;transform-origin:0 0}
+.pet-hamster-w3{animation:pet-gear 4s linear infinite}.pet-hamster-w2{animation:pet-gear .5s linear infinite}.pet-hamster-w1{animation:pet-gear .25s linear infinite}
+.pet .pet-hamster-leg1,.pet .pet-hamster-leg2{transform-origin:center top}
+@keyframes pet-hamster-leg{0%,100%{transform:rotate(-40deg)}50%{transform:rotate(40deg)}}
+.pet-hamster-leg2{animation:pet-hamster-leg .5s ease-in-out infinite}.pet-hamster-leg1{animation:pet-hamster-leg .25s ease-in-out infinite}
+@keyframes pet-hamster-hop{50%{transform:translateY(-1.5px)}}
+.pet-hamster-hop{animation:pet-hamster-hop .5s ease-in-out infinite}.pet-hamster-hop1{animation:pet-hamster-hop .25s ease-in-out infinite}
+.pet-hamster-pant{animation:pet-talk .5s infinite}
+@keyframes pet-clip-brow{0%,60%,76%,100%{transform:none}68%,84%{transform:translateY(-3.5px)}}.pet-clip-brow{animation:pet-clip-brow 4s ease-in-out infinite}
 /* mascot picker (look settings): the calm drawings, standing still */
 .picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .pick{position:relative;display:block;cursor:pointer;font-weight:400}
