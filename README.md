@@ -79,9 +79,10 @@ python3 tools/progress.py set render --state done
 **Several accounts:** the limits card opens with all accounts pooled into one (mean use, next reset); "2 accounts"
 folds out each account on its own, and the device remembers whether it was open.
 
-**Mascot:** Beside the big weekly number sits an animated companion: terminal, debug duck, server rack, coffee or bot. It
+**Mascot:** Beside the big weekly number sits an animated companion: terminal, debug duck, server rack, coffee, bot, pixel critter, token
+eater, hamster in its wheel or paperclip. It
 follows the 5-hour window (the week if your plan has none) and shows four moods by how full that window is: calm, busy from 50 %,
-tight from 85 % (or a tight forecast) and asleep at the limit. Coffee level and bot battery show what is left. It follows light and dark
+tight from 85 % (or a tight forecast) and asleep at the limit. Coffee level, bot battery and the eater's dots show what is left. It follows light and dark
 mode and stands still with reduced motion. Pick one or turn it off under Settings > Appearance.
 
 **Instant switches:** Tabs, periods and rows swap the page in place. The last 30 pages stay on the device and show at

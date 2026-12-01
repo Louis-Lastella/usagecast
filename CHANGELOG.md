@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 3.19.0 - 2026-12-01
+
+- Four more mascots under Settings > Appearance: a pixel critter (taps its legs beside a spinning star when busy), a
+  token eater (the dots in front of it are what is left of the window), a hamster running the server in its wheel and
+  a paperclip assistant. Same four moods as the others, light and dark, still with reduced motion.
+
 ## 3.18.1 - 2026-12-01
 
 - The mascots look down at the 5-hour bar their mood comes from instead of up into the corner: the server and the
