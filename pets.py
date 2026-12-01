@@ -16,15 +16,18 @@ def cl(c):
     return f' class="{c}"' if c else ""
 
 
-def eyes(x1, x2, y, st):
+def eyes(x1, x2, y, st, scr=False):
+    # pupils look down-right at the 5-hour bar the mood comes from (the pet sits above it); on a screen the dark
+    # highlight of the work eyes reads as the pupil, elsewhere it stays a light catch up-right
+    hx, hy = (.8, 1.8) if scr else (1.2, -1.3)
     if st == "calm":
         return f'<path d="M{x1-4} {y+1} q4 -5 8 0 M{x2-4} {y+1} q4 -5 8 0" {SW} fill="none"/>'
     if st == "work":
         return (f'<g class="pet-blink"><circle cx="{x1}" cy="{y}" r="3.6" fill="{INK}"/><circle cx="{x2}" cy="{y}" r="3.6" fill="{INK}"/>'
-                f'<circle cx="{x1+1.2:g}" cy="{y-1.3:g}" r="1.2" fill="{PAPER}"/><circle cx="{x2+1.2:g}" cy="{y-1.3:g}" r="1.2" fill="{PAPER}"/></g>')
+                f'<circle cx="{x1+hx:g}" cy="{y+hy:g}" r="1.2" fill="{PAPER}"/><circle cx="{x2+hx:g}" cy="{y+hy:g}" r="1.2" fill="{PAPER}"/></g>')
     if st == "tight":
         return (f'<circle cx="{x1}" cy="{y}" r="5.5" fill="{PAPER}" stroke="{INK}" stroke-width="2"/><circle cx="{x2}" cy="{y}" r="5.5" fill="{PAPER}" stroke="{INK}" stroke-width="2"/>'
-                f'<g class="pet-dart"><circle cx="{x1}" cy="{y+.5:g}" r="2.2" fill="{INK}"/><circle cx="{x2}" cy="{y+.5:g}" r="2.2" fill="{INK}"/></g>')
+                f'<g class="pet-dart"><circle cx="{x1+.6:g}" cy="{y+1.6:g}" r="2.2" fill="{INK}"/><circle cx="{x2+.6:g}" cy="{y+1.6:g}" r="2.2" fill="{INK}"/></g>')
     return f'<path d="M{x1-4} {y} q4 3 8 0 M{x2-4} {y} q4 3 8 0" {SW} fill="none"/>'   # asleep
 
 
@@ -95,7 +98,7 @@ def rack(st, w):   # homelab: LCD face + disk LEDs, vent, two fans, network cabl
     lc = ORD if st == "tight" else ACC
     rail = "".join(f'<rect x="{x}" y="18" width="7" height="88" rx="2" fill="{BODY}" {SW}/>'
                    + "".join(f'<circle cx="{x+3.5}" cy="{y}" r="1.3" fill="{GREY}"/>' for y in (30, 46, 62, 78, 94)) for x in (13, 100))
-    face = screen(eyes(35, 47, 38 if st in ("calm", "limit") else 37, st), st == "limit")
+    face = screen(eyes(35, 47, 38 if st in ("calm", "limit") else 37, st, True), st == "limit")
     bays = "".join(f'<rect x="{60+i*9}" y="28" width="6" height="18" rx="1.5" fill="{TINT}" stroke="{INK}" stroke-width="1.6"/>'
                    f'<circle class="{led}" style="animation-delay:-{i*.13:.2f}s" cx="{63+i*9}" cy="42" r="1.5" fill="{lc}"/>' for i in range(4))
     u1 = f'<rect x="20" y="22" width="80" height="30" rx="3" fill="{BODY}" {SW}/><rect x="25" y="27" width="31" height="20" rx="3" fill="{SCR}"/>{face}{bays}'
@@ -151,7 +154,7 @@ def bot(st, w):   # the chest battery is what is left of the window
     ant = {"calm": "pet-pulse", "work": "pet-blinkfast", "tight": "pet-blinkfast", "limit": "pet-off"}[st]
     head = (f'<path d="M60 26 V16" {SW}/><circle class="{ant}" cx="60" cy="13" r="4.5" fill="{ACC}"/>'
             f'<rect x="34" y="26" width="52" height="40" rx="12" fill="{BODY}" {SW}/><rect x="40" y="36" width="40" height="22" rx="8" fill="{SCR}"/>'
-            + screen(eyes(50, 70, {"calm": 50, "work": 49, "tight": 48, "limit": 50}[st], st)))
+            + screen(eyes(50, 70, {"calm": 50, "work": 49, "tight": 48, "limit": 50}[st], st, True)))
     body = f'<rect x="40" y="70" width="40" height="36" rx="10" fill="{BODY}" {SW}/>{batt}<path d="M40 82 l-8 8 M80 82 l8 8" {SW}/>'
     if st == "limit":   # on the charging cable
         return f'<path d="M80 96 q16 0 18 10 t14 4" fill="none" stroke="{INK}" stroke-width="2.5"/><g class="pet-breathe">{body}{head}</g>{zz(92, 22)}'

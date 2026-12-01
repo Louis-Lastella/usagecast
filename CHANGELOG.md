@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 3.18.1 - 2026-12-01
+
+- The mascots look down at the 5-hour bar their mood comes from instead of up into the corner: the server and the
+  bot's screen eyes when busy, every mascot's pupils when it gets tight.
+
 ## 3.18.0 - 2026-11-30
 
 - Background jobs without a progress file are titled after the session that started them instead of the raw shell
