@@ -316,8 +316,7 @@ def refresh_fx(max_age=6 * 3600):
     except (OSError, ValueError, TypeError) as err:
         print("fx:", err, flush=True)
         return
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "fx.json").write_text(json.dumps(FX))
+    write_json(DATA / "fx.json", FX)
 
 
 def nf(v, digits=0):
@@ -1252,9 +1251,7 @@ def refresh_limits(max_age):
         except (OSError, ValueError):
             prev = {}
         flags, keep = pick(accts, prev, data.get("strategy") or "", now, data.get("preferred"))
-        DATA.mkdir(parents=True, exist_ok=True)
-        f.with_suffix(".tmp").write_text(json.dumps(keep))
-        f.with_suffix(".tmp").replace(f)
+        write_json(f, keep)
         STATE["accts"] = [{**o, "label": a.get("label") or "", "avail": a.get("avail"), "status": a.get("status"),
                            "limits": a.get("usage"), "error": a.get("error")} for o, a in zip(flags, accts)]
         top = next(a for a in STATE["accts"] if a["primary"])
@@ -1349,6 +1346,9 @@ def parse_ingest(raw):
         return None
 
 
+INGEST_LOCK = threading.Lock()   # two reports of one host must not read, merge and write the same file at once
+
+
 def save_ingest(host, since, rows, now=None):
     """Prices a report and stores it per host (data/ingest/<host>.json): hours from `since` on are replaced, older ones
     stay for 35 days, so sending the same report twice changes nothing."""
@@ -1359,10 +1359,10 @@ def save_ingest(host, since, rows, now=None):
         cost[h] += i * pr[0] + (w - w1) * pr[1] + w1 * pr[2] + r * pr[3] + o * pr[4]
     first = since if since is not None else min(cost, default=now)
     f = DATA / "ingest" / f"{host}.json"
-    keep = {int(h): c for h, c in (read_json(f) or {}).get("hours", []) if now - 35 * 86400 < h < first}
-    keep.update(cost)
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"host": host, "at": round(now), "hours": sorted([h, round(c, 6)] for h, c in keep.items())}))
+    with INGEST_LOCK:   # ponytail: one lock for all hosts, per-host locks if many machines report at once
+        keep = {int(h): c for h, c in (read_json(f) or {}).get("hours", []) if now - 35 * 86400 < h < first}
+        keep.update(cost)
+        write_json(f, {"host": host, "at": round(now), "hours": sorted([h, round(c, 6)] for h, c in keep.items())})
 
 
 def ingest_hosts():
@@ -1790,8 +1790,7 @@ def check_alerts():
         if notify(title, text, PRIO.get(kind.split(":")[0], 4), *path):
             new[tag] = time.time()
     if new != sent:
-        DATA.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(new))
+        write_json(f, new)
 
 
 def snap_path():
@@ -1833,8 +1832,7 @@ def refresh_bots(max_age=86400):
                     names.setdefault(a, {})[plat] = str(pick(json.loads(r.read())))[:40]
             except Exception:  # noqa: BLE001 - offline, bad token, odd reply: keep the old name; the error text may hold the URL
                 print("bots:", plat, agent_label(a), "name not fetched", flush=True)
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "bots.json").write_text(json.dumps({"at": round(time.time()), "names": names}))
+    write_json(DATA / "bots.json", {"at": round(time.time()), "names": names})
 
 
 def refresh_status():
@@ -1910,8 +1908,7 @@ def tg_status():
             if ok:
                 st["pin_text"] = text
     if st != old:
-        DATA.mkdir(parents=True, exist_ok=True)
-        (DATA / "tg.json").write_text(json.dumps(st))
+        write_json(DATA / "tg.json", st)
 
 
 def background():
@@ -2756,8 +2753,7 @@ def compute(p):
                               wtd=round(bt["wtd"], 1))
                     keep = {k: FC[k] for k in ("method", "lin", "wtd")}
                     if (read_json(DATA / "forecast.json") or {}).get("method") != keep["method"]:
-                        DATA.mkdir(parents=True, exist_ok=True)
-                        (DATA / "forecast.json").write_text(json.dumps({**keep, "at": round(time.time())}))
+                        write_json(DATA / "forecast.json", {**keep, "at": round(time.time())})
         with LOCK:
             for k in [k for k in CACHE if custom(k) and k != p]:
                 CACHE.pop(k)   # ponytail: keep only the latest custom period in memory
@@ -3147,6 +3143,19 @@ def read_json(f):
         return None
 
 
+def write_json(f, obj):
+    """Writes state through a temp file of its own in the same folder: a crash or a full disk keeps the old file."""
+    f.parent.mkdir(parents=True, exist_ok=True)
+    fh = tempfile.NamedTemporaryFile("w", dir=f.parent, prefix=f.name + ".", suffix=".tmp", delete=False)
+    try:
+        with fh:
+            json.dump(obj, fh)
+        os.replace(fh.name, f)
+    except BaseException:
+        os.unlink(fh.name)
+        raise
+
+
 def read_jsonl(f):
     try:
         return [json.loads(x) for x in f.read_text().splitlines() if x.strip()]
@@ -3528,8 +3537,7 @@ def guard():
                     print("guard:", act, j, r.stderr.strip()[-300:], flush=True)
             except (OSError, subprocess.TimeoutExpired) as err:
                 print("guard:", act, j, err, flush=True)
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "guard.json").write_text(json.dumps({"paused": sorted((held - set(done["resume"])) | set(done["pause"]))}))
+    write_json(DATA / "guard.json", {"paused": sorted((held - set(done["resume"])) | set(done["pause"]))})
     for act in ("pause", "resume"):
         if done[act]:
             notify(tr("alert.guard"), tr("alert.guard." + act, names=", ".join(jobs[j].get("name") or j for j in done[act])), 2)
@@ -4950,6 +4958,12 @@ def selftest():
         pr = price("claude-opus-5-5")
         want = 10 * pr[0] + 200 * pr[1] + 100 * pr[2] + 1000 * pr[3] + 50 * pr[4]
         assert [round(c, 6) for t, c in cc_calls(0) if t == 7200] == [round(want, 6)], cc_calls(0)
+        n0 = 1000000 * 3600   # a second report with `since` replaces only its hours, the older ones stay; no temp file left
+        save_ingest("mac-2", None, [[n0, "claude-opus-5-5", 10, 0, 0, 0, 0]], n0)
+        save_ingest("mac-2", n0 + 3600, [[n0 + 3600, "claude-opus-5-5", 10, 0, 0, 0, 0]], n0 + 3600)
+        assert [h for h, _ in read_json(DATA / "ingest" / "mac-2.json")["hours"]] == [n0, n0 + 3600]
+        assert not list((DATA / "ingest").glob("*.tmp"))
+        (DATA / "ingest" / "mac-2.json").unlink()
         assert urllib.request.urlopen(f"http://127.0.0.1:{srv.server_port}/cc-report.py", timeout=30).read().startswith(b"#!/usr/bin/env python3")
         INGEST_SHOWN["at"] = time.time()
         assert "--token tk --install" in page_settings({"done": ["ingest"]}, "advanced") and "--token TOKEN" in page_settings({}, "advanced")

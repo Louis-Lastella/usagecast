@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 3.21.1 - 2026-12-25
+
+- Fixed: state files (ingest history, guard, sent alerts, fx, bots, Telegram, forecast, accounts) are written through a
+  temp file of their own and then swapped in, so a crash or a full disk keeps the old file instead of leaving half a new
+  one. Two reports of the same machine at once no longer overwrite each other's hours.
+
 ## 3.21.0 - 2026-12-22
 
 - History: a switch on the chart splits the same bars by input and output instead of by items, in API value with the
