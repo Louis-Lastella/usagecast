@@ -3658,7 +3658,7 @@ def page_session(sid, p):
 {bars(ranked(d["comp"], group_skills=False), tot, ttl, explain=False, n=40)}</section>
 {ktab}<section class="sec"><h2>{tr("ses.steps_h")}</h2>
 <p class="hint">{tr("ses.steps.hint", n=len(rb), cost=money(sum(s[3] for s in rb)))} {logged}</p>
-{table(["th.time", "th.history", "th.cost", "th.rebuild", "th.tools"], steps, ("", "", "", "", "l"))}</section>"""
+{table(["th.time", "th.history", "th.cost", "th.rebuild", "th.tools"], steps, ("", "", "", "", "l"), "steptab")}</section>"""
     title = x["title"] or tr("untitled")
     return layout(f"{title} · Usagecast", "/sessions", p, e(title), sub, body, tabs=False)
 

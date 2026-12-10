@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 3.19.1 - 2026-12-10
+
+- Phones: the step-by-step table of a session is a list of small two-line rows (time and cost, then history and
+  tools) instead of five squeezed columns that broke dates and tool names letter by letter.
+
 ## 3.19.0 - 2026-12-01
 
 - Four more mascots under Settings > Appearance: a pixel critter (taps its legs beside a spinning star when busy), a
