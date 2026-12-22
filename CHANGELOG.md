@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 3.20.0 - 2026-12-22
+
+- Hermes Desktop: an optional plugin package in `integrations/hermes-desktop`. It puts the plan allowance in the app's
+  status bar (a click shows both windows, resets, forecast and accounts), lets the app's pet speak up at 80 % and
+  90 %, adds a live `::usage` card for the chat and a usage page with the whole dashboard (overview, history,
+  details, sessions, projects, single sessions) in the app's own colours, type and controls. The app gets everything
+  through the Hermes backend, so it needs no route of its own to Usagecast.
+- `?embed=1` on a read-only page returns just its content as JSON, for that page.
+
 ## 3.19.2 - 2026-12-22
 
 - Right now: sessions from the desktop app show "Desktop app" instead of their 70-character id, which ran past the
