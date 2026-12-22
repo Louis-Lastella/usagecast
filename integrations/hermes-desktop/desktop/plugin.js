@@ -456,6 +456,8 @@ function Embedded({ css, html, busy, onGo }) {
     root.replaceChildren(style, main)
     const folds = root.querySelectorAll('details')
     if (folds.length === open.length) folds.forEach((d, i) => (d.open = open[i]))
+    const chart = [...root.querySelectorAll('input[name=chart]')].find(r => r.value === api.storage.get('chart', ''))
+    if (chart) chart.checked = true
   }, [css, html])
 
   useEffect(() => {
@@ -475,10 +477,13 @@ function Embedded({ css, html, busy, onGo }) {
       const q = new URLSearchParams(new FormData(f)).toString()
       go.current(`${f.getAttribute('action') || '/'}${q ? `?${q}` : ''}`)
     }
+    const change = e => e.target.name === 'chart' && api.storage.set('chart', e.target.value)
     root.addEventListener('click', click)
+    root.addEventListener('change', change)
     root.addEventListener('submit', submit)
     return () => {
       root.removeEventListener('click', click)
+      root.removeEventListener('change', change)
       root.removeEventListener('submit', submit)
     }
   }, [])

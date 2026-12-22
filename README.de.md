@@ -26,7 +26,7 @@ Ohne Hermes ausprobieren: `python3 app.py --demo` startet es mit einem Monat erf
 | Seite | Inhalt |
 |---|---|
 | `/` | Limits pro Konto mit Tempo, Tagesbudget, Prognose und Maskottchen, Gerade jetzt (arbeitende Agenten und ihr Modell, Hintergrundjobs mit Fortschritt und Vorschau), Kennzahlen mit Vergleich zur Vorwoche, Rangliste was am meisten frisst, Bots & Chats (eine Zeile pro Bot, antippen zeigt Themen, Kanäle und Threads), Modelle, Spartipps |
-| `/history` | Kosten pro Tag nach den größten Posten mit Markern für Hermes-Updates und Config-Änderungen, diese Woche über den drei davor, Heatmap nach Wochentag und Uhrzeit, Aktivitätskalender, Tagestabelle |
+| `/history` | Kosten pro Tag nach den größten Posten oder nach Input/Output (Balken antippen zeigt seine Zahlen) mit Markern für Hermes-Updates und Config-Änderungen, diese Woche über den drei davor, Heatmap nach Wochentag und Uhrzeit, Aktivitätskalender, Tagestabelle |
 | `/details` | Alle Tools, Skills, Plugins, Systemprompt-Teile und Tool-Beschreibungen einzeln, Cache-Brüche mit wahrscheinlicher Ursache, die zehn teuersten einzelnen Tool-Ergebnisse |
 | `/sessions` | Teuerste Sessions mit Bot · Chat, Modell und letzter Aktivität unter jedem Titel, einem Chip pro Bot, Chat-Filter und Suche; der Chip Cron-Jobs zeigt Kosten pro Lauf und Woche. Eine Session-Seite zeigt jeden Schritt, das Modell, die gestarteten Subagenten mit Modell und Kosten und den Befehl `hermes --resume <id>` |
 | `/wrapped` | Ein Monat oder ein Jahr als Story-Folien (siehe Wrapped unten) |

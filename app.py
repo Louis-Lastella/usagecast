@@ -712,6 +712,7 @@ def analyze(c, since, snap, ttl, sid=None, logs=None, until=math.inf):
     hourly = sid is None and min(until, time.time()) - since < 2 * 86400
     comp, where = defaultdict(float), defaultdict(float)
     hours = defaultdict(lambda: defaultdict(float))       # hour start -> component -> $
+    io = defaultdict(lambda: [0.0] * 4)                  # hour start -> input $ (cache included), output $, their tokens
     hsteps, hsess = defaultdict(int), defaultdict(set)    # hour start -> steps, sessions
     models = defaultdict(lambda: [0.0, 0.0, 0.0])        # calls, tokens, $
     uses, sizes_acc = defaultdict(int), defaultdict(lambda: [0, 0.0])
@@ -723,19 +724,25 @@ def analyze(c, since, snap, ttl, sid=None, logs=None, until=math.inf):
     for s, rows in usage.items():
         src, title, hsh, started, repo_root, parent = meta.get(s, ("?", None, None, 0, None, None))
         sc, n_calls, turns, last, pk, ctx1 = defaultdict(float), 0, [], [0.0], [], 0
-        tk0 = tot["tokens"]
+        tk0, helper = tot["tokens"], src == "subagent" and sid is None   # a subagent counts as one item
 
         def put(k, v, t):
             sc[k] += v
             last[0] = max(last[0], t)
             h = t - t % 3600
-            hours[h][k] += v
+            hours[h]["sub" if helper else k] += v
             hsess[h].add(s)
+
+        def flow(t, *v):
+            h = t - t % 3600
+            io[h] = [a + b for a, b in zip(io[h], v)]
 
         for m, task, n, i, r, w, o, seen in (x for x in rows if x[1] != "chat"):
             if since < seen <= until:
-                cost = sum(row_cost(m, i, r, w, o, ttl))
+                *cin, cout = row_cost(m, i, r, w, o, ttl)
+                cost = sum(cin) + cout
                 put("task:" + task, cost, seen)
+                flow(seen, sum(cin), cout, i + r + w, o)
                 models[m][0] += n; models[m][1] += i + r + w + o; models[m][2] += cost
                 tot["calls"] += n; tot["tokens"] += i + r + w + o
         chat = [x for x in rows if x[1] == "chat"]
@@ -747,6 +754,8 @@ def analyze(c, since, snap, ttl, sid=None, logs=None, until=math.inf):
                 cost = sum(sum(row_cost(m, i, r, w, o, ttl)) for m, _, _, i, r, w, o, _ in chat)
                 put("other", cost, seen)
                 for m, _, n, i, r, w, o, _ in chat:
+                    *cin, cout = row_cost(m, i, r, w, o, ttl)
+                    flow(seen, sum(cin), cout, i + r + w, o)
                     models[m][0] += n; models[m][1] += i + r + w + o; models[m][2] += sum(row_cost(m, i, r, w, o, ttl))
                     tot["calls"] += n; tot["tokens"] += i + r + w + o
         else:
@@ -807,6 +816,8 @@ def analyze(c, since, snap, ttl, sid=None, logs=None, until=math.inf):
                 cost = sum(parts.values())
                 for k, v in parts.items():
                     put(k, v, t)
+                share = sum(out.values()) / SO if SO else 1 / len(calls)
+                flow(t, cost - co * share, co * share, sum(now.values()) * kt, O * share)
                 p_cost += cost
                 tsteps.append((t, cost))
                 n_calls += 1
@@ -844,7 +855,7 @@ def analyze(c, since, snap, ttl, sid=None, logs=None, until=math.inf):
         if total_s <= 0:
             continue
         for k, v in sc.items():
-            comp["sub" if src == "subagent" and sid is None else k] += v
+            comp["sub" if helper else k] += v
         org = origin(src, title)
         where[org] += total_s
         top = max(sc.items(), key=lambda x: x[1])[0]
@@ -858,7 +869,7 @@ def analyze(c, since, snap, ttl, sid=None, logs=None, until=math.inf):
         ttl_save, ttl_alt = tot["avoid"] - (tot["writes"] - tot["avoid"]) * 0.6, 3600
     else:
         ttl_save, ttl_alt = tot["writes"] * 0.375 - tot["extra"] * 0.625, 300
-    return dict(comp=comp, where=where, models=models, hours=hours, hsteps=hsteps, hsess=hsess, sess=sess, steps=steps,
+    return dict(comp=comp, where=where, models=models, hours=hours, io=io, hsteps=hsteps, hsess=hsess, sess=sess, steps=steps,
                 uses=uses, ctx=dict(ctxc), sizes=sizes_acc, breaks=dict(breaks), heavy=sorted(heavy, reverse=True)[:10], total=sum(comp.values()), ttl=ttl, ttl_alt=ttl_alt, ttl_save=ttl_save,
                 since=since, until=until, hourly=hourly, **tot)
 
@@ -3194,7 +3205,8 @@ def event_list(d, d30):
 
 
 def stacked(d):
-    """Stacked bars per day (per hour for short periods): the biggest components in color, everything else as rest."""
+    """Stacked bars per day (per hour for short periods), twice: by the biggest components (everything else as rest) and
+    by input/output. The switch in the card's head (page_history) shows one of them."""
     hourly, ttl = d["hourly"], d["ttl"]
     top = [k for k, _ in ranked(d["comp"])[:COLORS]]
     cols = defaultdict(lambda: defaultdict(float))
@@ -3208,32 +3220,48 @@ def stacked(d):
         t = floor(t + step + (0 if hourly else 7200), hourly)  # +2 h survives daylight saving changes
     if not keys or not d["total"]:
         return f'<p class="hint">{tr("nodata")}</p>'
-    names = [label(k, ttl)[0] for k in top] + [tr("rest")]
     tl = lambda k: tr("fmt.hour", h=datetime.fromtimestamp(k).hour) if hourly else when(k, "day")
-    sums = [sum(cols[k].values()) for k in keys]
-    mx, w, svg = max(sums), 100 / len(keys), ""
-    bw = min(w * .66, 4.5)  # no blocks when there are only a few days
-    for i, (k, s) in enumerate(zip(keys, sums)):
-        y, rects, tip = 100.0, "", f"{tl(k)}: {money(s)}"
-        for j, c in enumerate(top + ["rest"]):
-            v = cols[k].get(c, 0.0)
-            if v > 0:
-                y -= v / mx * 96
-                rects += f'<rect class="c{j}" x="{i * w + (w - bw) / 2:.2f}" y="{y:.2f}" width="{bw:.2f}" height="{v / mx * 96:.2f}"/>'
-                tip += f"\n{names[j]}: {money(v)}"
-        svg += f'<g><title>{e(tip)}</title><rect class="hit" x="{i * w:.2f}" y="0" width="{w:.2f}" height="100"/>{rects}</g>'
+    io = defaultdict(lambda: [0.0] * 4)
+    for h, x in d["io"].items():
+        b = floor(h, hourly)
+        io[b] = [p + q for p, q in zip(io[b], x)]
+    items = [(f"c{j}", label(k, ttl)[0] if k != "rest" else tr("rest"), [cols[t].get(k, 0.0) for t in keys], None)
+             for j, k in enumerate(top + ["rest"])]
+    flow = [(c, tr("hist." + n), [io[t][j] for t in keys], [io[t][j + 2] for t in keys]) for c, n, j in (("c2", "in", 0), ("c0", "out", 1))]
+    sums, w, marks = [sum(cols[k].values()) for k in keys], 100 / len(keys), ""
     step = 3600 if hourly else 86400
     for t, text in events(keys[0], min(d["until"], time.time())):   # dashed line per update / config change
         i = max(bisect.bisect_right(keys, t) - 1, 0)
         x = (i + min((t - keys[i]) / step, 1)) * w
-        svg += f'<line class="ev" x1="{x:.2f}" x2="{x:.2f}" y1="0" y2="100"><title>{e(when(t, "daytime") + " · " + text)}</title></line>'
+        marks += f'<line class="ev" x1="{x:.2f}" x2="{x:.2f}" y1="0" y2="100"><title>{e(when(t, "daytime") + " · " + text)}</title></line>'
     peak = max(range(len(keys)), key=lambda i: sums[i])
-    ax = [tl(keys[i]) for i in (0, len(keys) // 2, -1)]
-    legend = "".join(f'<span><span class="dot c{j}"></span>{brk(n)}</span>' for j, n in enumerate(names))
-    return (f'<svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" '
-            f'aria-label="{tr("hist.per.hour" if hourly else "hist.per.day")}">{svg}</svg>'
-            f'<div class="axis"><span>{ax[0]}</span><span>{ax[1]}</span><span>{ax[2]}</span></div>'
-            f'<div class="lg">{legend}</div><p class="hint">{tr("hist.peak", at=tl(keys[peak]), v=money(sums[peak]))}</p>')
+    ax = "".join(f"<span>{tl(keys[i])}</span>" for i in (0, len(keys) // 2, -1))
+    days, aria = [tl(k) for k in keys], tr("hist.per.hour" if hourly else "hist.per.day")
+    views = "".join(f'<div class="by-{v}"><p class="hint">{tr(hint)}</p>{plot(series, days, pname(d["p"]), marks, aria)}</div>'
+                    for v, hint, series in (("items", "hist.hint", items), ("io", "hist.io.hint", flow)))
+    return f'{views}<div class="axis">{ax}</div><p class="hint">{tr("hist.peak", at=tl(keys[peak]), v=money(sums[peak]))}</p>'
+
+
+def plot(series, days, whole, marks, aria):
+    """Stacked bars under a legend that carries the sums. A finger or pointer on a bar swaps in the sums of that one:
+    CSS only, because Hermes Desktop shows the page without its scripts. series: (color, name, [$], [tokens] or None)."""
+    def legend(head, i):
+        out = f'<span><b>{head}</b> {money(sum(sum(v[i]) for _, _, v, _ in series))}</span>'
+        for c, name, v, n in series:
+            out += f'<span><span class="dot {c}"></span>{brk(name)} <b>{money(sum(v[i]))}</b>{" · " + tr("hist.tokens", n=num(sum(n[i]))) if n else ""}</span>'
+        return f'<div class="lg">{out}</div>'
+    sums = [sum(x) for x in zip(*(v for _, _, v, _ in series))]
+    mx, w, svg, pts = max(sums) or 1, 100 / len(days), "", ""
+    bw = min(w * .66, 4.5)  # no blocks when there are only a few days
+    for i, day in enumerate(days):
+        y = 100.0
+        for c, _, v, _ in series:
+            if v[i] > 0:
+                y -= v[i] / mx * 96
+                svg += f'<rect class="{c}" x="{i * w + (w - bw) / 2:.2f}" y="{y:.2f}" width="{bw:.2f}" height="{v[i] / mx * 96:.2f}"/>'
+        pts += f'<div class="pt" tabindex="-1">{legend(day, slice(i, i + 1))}</div>'
+    return (f'<div class="plot">{legend(e(whole), slice(None))}<div class="pts" aria-hidden="true">{pts}</div>'
+            f'<svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="{aria}">{svg}{marks}</svg></div>')
 
 
 def heatmap(d):
@@ -3347,9 +3375,10 @@ def page_history(p):
         if c > 0:
             rows.append((when(t, "day"), money(c), pct(c, tot), cnt(steps), cnt(len(ss)),
                          f'<span class="why">{e(label(max(comp.items(), key=lambda x: x[1])[0], ttl)[0])}</span>'))
-    body = f"""{wrap_links(datetime.now().date())}<section class="card"><div class="row"><h2>{tr("hist.per.hour" if d["hourly"] else "hist.per.day")}</h2>
-<span class="v">{money(d["total"])}</span></div>
-<p class="hint">{tr("hist.hint")}</p>
+    by = "".join(f'<label><input type="radio" name="chart" value="{v}"{" checked" * (v == "items")}><span>{tr("hist.by." + v)}</span></label>'
+                 for v in ("items", "io"))   # both charts are in the page, the switch is CSS; app.js remembers the choice
+    body = f"""{wrap_links(datetime.now().date())}<section class="card"><div class="row by"><h2>{tr("hist.per.hour" if d["hourly"] else "hist.per.day")}</h2>
+<div class="opts" role="radiogroup" aria-label="{tr("hist.by")}">{by}</div></div>
 {stacked(d)}{event_list(d, d30)}</section>
 <section class="card"><h2>{tr("hist.when")}</h2>
 <p class="hint">{tr("hist.when.hint")}</p>{heatmap(d30)}</section>
@@ -4171,12 +4200,13 @@ def demo():
 def selftest_v4():
     """Merged homes add up; live() finds busy sessions, nests subagents, skips idle, dead and ended ones."""
     _req.lang = "en"
-    a = {"comp": {"x": 1.0}, "hours": {0: {"x": 1.0}}, "hsess": {0: {"s"}}, "models": {"m": [1, 10, 1.0]},
+    a = {"comp": {"x": 1.0}, "hours": {0: {"x": 1.0}}, "io": {0: [1, 2, 3, 4]}, "hsess": {0: {"s"}}, "models": {"m": [1, 10, 1.0]},
          "heavy": [(1.0, "a")], "sess": {"s": {}}, "steps": [], "total": 1.0, "since": 5, "hourly": True}
-    b = {"comp": {"x": 2.0, "y": 1.0}, "hours": {0: {"x": 3.0}}, "hsess": {0: {"t"}}, "models": {"m": [1, 10, 2.0]},
+    b = {"comp": {"x": 2.0, "y": 1.0}, "hours": {0: {"x": 3.0}}, "io": {0: [3, 4, 5, 6]}, "hsess": {0: {"t"}}, "models": {"m": [1, 10, 2.0]},
          "heavy": [(2.0, "b")], "sess": {"t": {}}, "steps": [], "total": 3.0, "since": 5, "hourly": True}
     m = merge(copy.deepcopy(a), b)
     assert m["comp"] == {"x": 3.0, "y": 1.0} and m["hours"][0]["x"] == 4.0 and m["hsess"][0] == {"s", "t"}
+    assert m["io"][0] == [4, 6, 8, 10]
     assert m["models"]["m"] == [2, 20, 3.0] and m["heavy"][0] == (2.0, "b") and set(m["sess"]) == {"s", "t"}
     assert m["total"] == 4.0 and m["since"] == 5 and m["hourly"] is True and a["total"] == 1.0
     with tempfile.TemporaryDirectory() as tdir:
@@ -4561,6 +4591,8 @@ def selftest():
     rl[3] = (350, 50)
     assert (break_cause(rows, ap, 3, rl, 50), break_cause(rows, ap, 3, rl, 10), break_cause(rows, ap, 3, rl[:3] + [None], 10)) == ("deep", "other", "sim")
     assert abs(sum(sum(v.values()) for v in d["hours"].values()) - d["total"]) < 1e-12        # the history adds up
+    fl = [sum(x) for x in zip(*d["io"].values())]
+    assert abs(fl[0] + fl[1] - d["total"]) < 1e-12 and abs(fl[2] + fl[3] - d["tokens"]) < 1e-6 and min(fl) > 0   # so do input and output
     assert sum(d["hsteps"].values()) == d["n_steps"] == 3
     assert [x[1:3] + (x[4],) for x in d["heavy"]] == [("s", "terminal", 1)] and d["heavy"][0][0] > 0   # written by the next call, read by 1 later
     # Projects: majority of paths, Hermes' own folder only without another project, system folders don't count
@@ -4996,6 +5028,14 @@ def selftest():
         assert '<summary>Full task</summary><p class="why">check &lt;all&gt; of it</p>' in pk and "Full task" not in ps, pk
         assert 'started by <a href="/s/s?p=7">Test</a>' in pk and "with subagents" not in pk, pk
         assert f"subagents: 1 · {kc}" in pl and 'started by <a href="/s/s?p=7">' in pl, pl
+        # History chart: hours and period agree on every item (subagents too), both splits are there, a bar has its own sums
+        d7, by_item, ph = data_for("7"), Counter(), page_history("7")
+        for x in d7["hours"].values():
+            by_item.update(x)
+        assert d7["comp"]["sub"] > 0 and all(abs(by_item[k] - v) < 1e-9 for k, v in d7["comp"].items()), (by_item, d7["comp"])
+        cin, cout, tin, tout = map(sum, zip(*d7["io"].values()))
+        assert abs(cin + cout - d7["total"]) < 1e-9 and ph.count('name="chart"') == 2 and ph.count('class="pt"') >= 14
+        assert f'Input <b>{money(cin)}</b> · {num(tin)} tokens' in ph and f'Output <b>{money(cout)}</b> · {num(tout)} tokens' in ph, ph
         # Bots & chats: the overview folds the chats out per bot, the list filters by bot and chat, old src= links still work
         lim0, STATE["limits"] = STATE["limits"], {"seven_day": {"utilization": 10, "resets_at": iso(time.time() + 3.5 * 86400)}}
         for k in PETS:   # calm renders the calm and the work drawing: their clipPath ids must not clash on the page

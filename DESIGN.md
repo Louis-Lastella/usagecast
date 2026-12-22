@@ -30,6 +30,8 @@ limit number 80/600 (-0.04em) · KPI 26/600. Labels are sentence case, never upp
 - Segmented control (`.seg`, `.opts`): tinted track, the selected item is a raised surface, not an ink pill.
 - Longer explanations fold away: `details.bar` (ranked bars, the bar is the summary) and `details.more`
   (limit card). The verdict and the daily budget stay visible.
+- The history chart has its legend on top and the legend holds the numbers: the period's sums, or those of the bar
+  under the finger or pointer. Input is neutral (`--c2`), output orange (`--c0`). No floating tooltips.
 - Savings tips are one list card, not a card grid. KPIs are one strip with hairline dividers.
 - Settings work like iOS Settings: `/settings` is one grouped inset list (`.slist`) of `.srow` links, name left, the
   current state as a muted `.sval` right, then a chevron; rows >= 44 px, hairline separators inset from the left. Each

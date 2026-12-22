@@ -263,17 +263,26 @@ svg.ovl{width:100%;height:180px;display:block;margin-top:10px;overflow:visible}
 svg.ovl polyline{fill:none;stroke:var(--fill);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 svg.ovl .w0{stroke:var(--acc);stroke-width:2.5}svg.ovl .w2{opacity:.65}svg.ovl .w3{opacity:.4}
 .axis.days span{flex:1;text-align:center}
-svg.chart{width:100%;height:200px;display:block;margin-top:8px}
-svg.chart .hit{fill:transparent}
-svg.chart line.ev{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.45;vector-effect:non-scaling-stroke}
+svg.chart{width:100%;height:200px;display:block;pointer-events:none}
+/* one column per bar behind the svg; the one under the finger or pointer lays its own legend over the period's */
+.plot{position:relative;display:grid}
+.plot>.pts,.plot>svg{grid-area:2/1}.plot>svg{z-index:1}
+.pts{display:flex}.pt{flex:1;min-width:0;border-radius:4px;outline:0;cursor:pointer}
+.pt .lg{display:none;position:absolute;inset:0 0 auto;pointer-events:none}
+.pt:hover,.pts:not(:hover) .pt:focus{background:var(--tint)}
+.pt:hover .lg,.pts:not(:hover) .pt:focus .lg{display:flex}
+.plot:has(.pt:is(:hover,:focus))>.lg{visibility:hidden}
+.row.by{flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.card:has([value=io]:checked) .by-items,.card:has([value=items]:checked) .by-io{display:none}
+svg.chart line.ev{pointer-events:stroke;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.45;vector-effect:non-scaling-stroke}
 .evs{list-style:none;margin:4px 0 0;padding:0}
 .evs li{padding:10px 0;border-top:1px solid var(--line);font-size:14px}
 .evs li b{font-weight:600;margin-right:6px}.evs .why{display:block}
-svg.chart g:hover rect:not(.hit){opacity:.8}
 .c0{fill:var(--c0)}.c1{fill:var(--c1)}.c2{fill:var(--c2)}.c3{fill:var(--c3)}.c4{fill:var(--c4)}.c5{fill:var(--c5)}
 .dot.c0{background:var(--c0)}.dot.c1{background:var(--c1)}.dot.c2{background:var(--c2)}.dot.c3{background:var(--c3)}.dot.c4{background:var(--c4)}.dot.c5{background:var(--c5)}
 .lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 6px;font-size:13px;color:var(--mute)}
 .lg .dot{margin:0 6px 0 0}
+.lg b{font-weight:600;color:var(--ink)}.plot .lg{font-variant-numeric:tabular-nums}
 .heat{display:grid;grid-template-columns:24px repeat(24,minmax(0,1fr));gap:3px;margin-top:14px}
 .heat i{height:20px;border-radius:4px;background:var(--h0)}
 .heat span{font-size:11px;color:var(--faint);line-height:1;align-self:center}

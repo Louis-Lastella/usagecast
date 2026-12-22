@@ -7,6 +7,9 @@ try { tg = location.hash.includes("tgWebAppData") || !!sessionStorage.getItem("_
 // Limits card with several accounts: the device remembers whether the per-account view was open
 addEventListener("toggle", e => { if (e.target.id === "accts") try { localStorage.accts = e.target.open ? "1" : "" } catch (x) {} }, true)
 
+// History chart: so does the choice between items and input/output
+addEventListener("change", e => { if (e.target.name === "chart") try { localStorage.chart = e.target.value } catch (x) {} })
+
 setInterval(async () => {
   const card = document.getElementById("live")
   if (!card || document.hidden) return
@@ -123,6 +126,7 @@ function autoSave(form) {
 function setup() {   // what a page needs once it is in place, after a load or a swap
   const f = document.querySelector("form.set")
   if (f) autoSave(f)
+  try { document.querySelector(`input[name=chart][value="${localStorage.chart}"]`)?.click() } catch (e) {}
   tgHome()
 }
 setup()
