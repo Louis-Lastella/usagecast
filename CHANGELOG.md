@@ -8,6 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org).
   tokens next to it. Input includes the cached history. The device remembers the choice, Hermes Desktop too.
 - History: the legend carries the sums of the period; a tap or the pointer on a bar shows the numbers of that day or
   hour. Before, they were only in a mouse tooltip and out of reach on phones.
+- Prices for Opus 5.6, Sonnet 5.6 and Haiku 5.5. Opus 5.6 was counted at the dearer Opus 5 rates, Haiku 5.5 at Opus rates.
 - Fixed: the history chart listed subagents but drew their cost under the single items and Other.
 
 ## 3.20.0 - 2026-12-22
