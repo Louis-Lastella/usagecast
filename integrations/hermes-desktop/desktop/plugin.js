@@ -1,8 +1,8 @@
 /**
- * Usagecast for Hermes Desktop: status bar chip + popover, pet messages, ::usage chat card and a
- * usage page, all in the app's own look (core page classes, SDK components, core wording); the
- * Usagecast dashboard keeps its own design and opens outside. Data comes from this package's backend half (dashboard/plugin_api.py), which
- * forwards Usagecast's /api/summary, so the app never needs its own route to Usagecast.
+ * Usagecast for Hermes Desktop: status bar chip + popover, pet messages, ::usage chat card and the
+ * whole dashboard as a page, all in the app's own look (core page classes, SDK components, core tokens).
+ * Data comes from this package's backend half (dashboard/plugin_api.py), which forwards Usagecast's
+ * summary, its read-only pages and its stylesheet, so the app never needs its own route to Usagecast.
  *
  * Plain ESM, loaded uncompiled: UI is jsx() calls. Only @hermes/plugin-sdk and react resolve.
  */
@@ -16,15 +16,17 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  SegmentedControl,
   ROUTES_AREA,
   SIDEBAR_NAV_AREA,
   STATUSBAR_AREAS,
   StatusDot,
   TRANSCRIPT_DIRECTIVE_AREA,
+  useI18n,
   usePluginI18n,
   useQuery
 } from '@hermes/plugin-sdk'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 const ID = 'usagecast'
@@ -52,14 +54,8 @@ const STRINGS = {
     loading: 'Reading usage…',
     read: v => `read ${v} ago`,
     title: 'Usage',
-    description: 'Plan allowance of every account, live from Usagecast. History and costs per chat are in Usagecast.',
     plan: 'Plan allowance',
-    accounts: 'Accounts',
-    activity: 'Activity',
-    cost: 'Cost this week',
-    agents: 'Agents running',
-    jobs: 'Background jobs',
-    noJobs: 'Nothing running',
+    back: 'Back',
     chip: 'Usage (Usagecast)',
     petCross: (w, p) => `${w} at ${p} %.`,
     petLimit: w => `${w} is full.`,
@@ -88,14 +84,8 @@ const STRINGS = {
     loading: 'Lese Usage…',
     read: v => `gelesen vor ${v}`,
     title: 'Usage',
-    description: 'Tarif-Kontingent aller Accounts, live aus Usagecast. Verlauf und Kosten pro Chat stehen in Usagecast.',
     plan: 'Tarif-Kontingent',
-    accounts: 'Accounts',
-    activity: 'Aktivität',
-    cost: 'Kosten diese Woche',
-    agents: 'Agents aktiv',
-    jobs: 'Hintergrundjobs',
-    noJobs: 'Gerade läuft nichts',
+    back: 'Zurück',
     chip: 'Usage (Usagecast)',
     petCross: (w, p) => `${w} bei ${p} %.`,
     petLimit: w => `${w} ist voll.`,
@@ -149,17 +139,14 @@ const CSS = `
 .uc-page{position:relative;display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden}
 .uc-stage{flex:1;min-height:0;display:flex;flex-direction:column;gap:28px;padding-block:var(--portal-page-top,28px) var(--portal-page-end-space,40px)}
 .uc-state{display:grid;place-items:center;flex:1;min-height:200px}
-.uc-rows>div{display:flex;flex-direction:column;gap:6px;padding:10px 0;font-size:var(--portal-type-ui-size,13px);color:var(--ui-text-secondary)}
-.uc-rows>div+div{border-top:1px solid var(--ui-stroke-tertiary)}
+.uc-stage{gap:20px}
+.uc-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.uc-host{display:block;min-width:0;transition:opacity .15s}
+.uc-host[data-busy]{opacity:.55}
 :root:not([data-shell=portal]) .uc-stage{padding:28px 36px 40px;max-width:760px}
 :root:not([data-shell=portal]) .uc-page h1{margin:0;font-size:24px;font-weight:400;color:var(--ui-text-primary)}
 :root:not([data-shell=portal]) .uc-page .portal-page-header-description{margin-top:6px;color:var(--ui-text-tertiary)}
 :root:not([data-shell=portal]) .uc-page .portal-page-header-title{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
-:root:not([data-shell=portal]) .uc-page .portal-section{display:flex;flex-direction:column;gap:10px}
-:root:not([data-shell=portal]) .uc-page .portal-section-head{display:flex;justify-content:space-between;align-items:baseline}
-:root:not([data-shell=portal]) .uc-page .portal-section-head h2{margin:0;font-size:13px;font-weight:600;color:var(--ui-text-primary)}
-:root:not([data-shell=portal]) .uc-page .portal-section-meta{font-size:12px;color:var(--ui-text-tertiary)}
-:root:not([data-shell=portal]) .uc-page .portal-card{padding:4px 16px;border-radius:8px;background:var(--ui-bg-card)}
 `
 
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -352,10 +339,6 @@ function UsageChip() {
   })
 }
 
-function money(v) {
-  return num(v) === null ? '–' : `$${v.toFixed(2)}`
-}
-
 function UsageCard() {
   const t = usePluginI18n(ID)
   const { data, error } = useSummary()
@@ -390,29 +373,148 @@ function UsageCard() {
   })
 }
 
-function Section({ title, meta, children }) {
-  return jsxs('section', {
-    className: 'portal-section',
-    'data-slot': 'portal-section',
-    children: [
-      jsxs('div', { className: 'portal-section-head', children: [jsx('h2', { children: title }), meta && jsx('div', { className: 'portal-section-trailing', children: jsx('span', { className: 'portal-section-meta', children: meta }) })] }),
-      jsx('div', { className: 'portal-card uc-rows', children })
-    ]
+// The read-only dashboard pages; same list as READ_PAGES in dashboard/plugin_api.py. Everything else opens outside.
+const READ_PAGES = /^\/(|history|details|sessions|projects|s\/[^/]+)$/
+const BASE = 'http://usagecast.invalid' // resolves the dashboard's relative links
+
+// Usagecast's own stylesheet runs in the page's shadow root; these tokens put it in the app's colours, type and radii.
+// Its viewport media queries become container queries, because the page is narrower than the window.
+const EMBED_CSS = `
+:host{display:block;container:uc/inline-size;color-scheme:inherit;
+  --bg:transparent;--side:transparent;--card:var(--ui-bg-card);--raise:var(--ui-bg-elevated,var(--ui-bg-card));
+  --line:var(--ui-stroke-tertiary);--line2:var(--ui-stroke-secondary);--soft:var(--ui-stroke-secondary);
+  --ink:var(--ui-text-primary);--ink2:var(--ui-text-secondary);--mute:var(--ui-text-tertiary);--faint:var(--ui-text-quaternary);
+  --acc:var(--ui-accent);--acc-ink:var(--ui-accent);--wash:color-mix(in srgb,var(--ui-accent) 12%,transparent);
+  --track:var(--ui-stroke-tertiary);--fill:var(--ui-text-quaternary);--tint:var(--ui-bg-tertiary);--seg:var(--ui-bg-tertiary);
+  --c0:var(--ui-accent);--c1:color-mix(in srgb,var(--ui-accent) 50%,transparent);--c2:var(--ui-text-tertiary);
+  --c3:var(--ui-text-secondary);--c4:var(--ui-stroke-primary);--c5:var(--ui-stroke-secondary);
+  --h0:var(--ui-stroke-tertiary);--h1:color-mix(in srgb,var(--ui-accent) 25%,transparent);--h2:color-mix(in srgb,var(--ui-accent) 50%,transparent);
+  --h3:color-mix(in srgb,var(--ui-accent) 75%,transparent);--h4:var(--ui-accent);
+  --shc:transparent;--r:var(--portal-radius-settings-card,8px);
+  --sans:var(--font-sans,system-ui,sans-serif);--display:var(--font-sans,system-ui,sans-serif);--mono:var(--font-mono,ui-monospace,monospace)}
+main.uc-embed{display:block;width:auto;max-width:none;padding:0;font:var(--portal-type-ui-size,13px)/1.5 var(--sans);color:var(--ink2)}
+main.uc-embed>:first-child{margin-top:0}
+h2{font-size:13px}
+.sec>h2{font-size:15px}
+.chips a.on,.btn.primary{color:var(--background,Canvas)}
+`
+
+const toText = html => new DOMParser().parseFromString(String(html ?? ''), 'text/html').body.textContent.trim()
+
+/** Usagecast escapes what it prints; this is the second lock before its HTML goes live in the app. */
+function clean(html) {
+  const tpl = document.createElement('template')
+  tpl.innerHTML = html // safe: template content is inert (nothing runs or loads) and is cleaned below before it goes live
+  // job pictures (/job/<name>.img) live on Usagecast and would resolve against the app: dropped
+  tpl.content.querySelectorAll('script,style,link,meta,base,iframe,object,embed,frame,animate,set,img[src^="/"]').forEach(n => n.remove())
+  for (const el of tpl.content.querySelectorAll('*')) {
+    for (const { name, value } of [...el.attributes]) {
+      const bad = /^on/i.test(name) || (/(^|:)(href|src|action|formaction)$/i.test(name) && /^\s*(javascript|data|vbscript):/i.test(value))
+      if (bad) el.removeAttribute(name)
+    }
+  }
+  return tpl.content
+}
+
+function usePage(u, lang) {
+  return useQuery({
+    queryKey: [ID, 'page', u, lang],
+    queryFn: () => api.rest(`/page?${new URLSearchParams({ u, lang })}`, { timeoutMs: 65000 }),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    placeholderData: prev => prev, // keep the old page up while the next one loads
+    retry: 1
   })
 }
 
-const row = (key, children, tone) => jsx('div', { 'data-tone': tone, children }, key)
-const pair = (label, value) => jsxs('div', { className: 'uc-line', children: [jsx('span', { children: label }), jsx('span', { className: 'uc-r', children: value })] })
+function useStyle() {
+  return useQuery({ queryKey: [ID, 'style'], queryFn: () => api.rest('/style', { timeoutMs: 8000 }), staleTime: Infinity, retry: 1 })
+}
 
-/** The usage page built from the redesign's own page header, sections and cards, so it reads like any core page. */
+/** The page body in a shadow root, so Usagecast's stylesheet and the app's never touch. */
+function Embedded({ css, html, busy, onGo }) {
+  const ref = useRef(null)
+  const go = useRef(onGo)
+  go.current = onGo
+
+  useEffect(() => {
+    const root = ref.current.shadowRoot || ref.current.attachShadow({ mode: 'open' })
+    const open = [...root.querySelectorAll('details')].map(d => d.open) // the minute refresh keeps folds as they were
+    const style = document.createElement('style')
+    style.textContent = String(css).replaceAll(':root', ':host').replace(/@media \((max|min)-width/g, '@container uc ($1-width') + EMBED_CSS
+    const main = document.createElement('main')
+    main.className = 'uc-embed'
+    main.append(clean(html))
+    root.replaceChildren(style, main)
+    const folds = root.querySelectorAll('details')
+    if (folds.length === open.length) folds.forEach((d, i) => (d.open = open[i]))
+  }, [css, html])
+
+  useEffect(() => {
+    const root = ref.current.shadowRoot || ref.current.attachShadow({ mode: 'open' })
+    const click = e => {
+      const a = e.composedPath().find(n => n.tagName === 'A' && n.hasAttribute('href'))
+      if (!a || e.defaultPrevented || e.button !== 0) return
+      e.preventDefault() // never let a dashboard link move the app itself
+      const href = a.getAttribute('href')
+      if (href.startsWith('#')) root.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView({ block: 'start' })
+      else go.current(href)
+    }
+    const submit = e => {
+      e.preventDefault()
+      const f = e.target
+      if ((f.method || 'get').toLowerCase() !== 'get') return
+      const q = new URLSearchParams(new FormData(f)).toString()
+      go.current(`${f.getAttribute('action') || '/'}${q ? `?${q}` : ''}`)
+    }
+    root.addEventListener('click', click)
+    root.addEventListener('submit', submit)
+    return () => {
+      root.removeEventListener('click', click)
+      root.removeEventListener('submit', submit)
+    }
+  }, [])
+
+  return jsx('div', { ref, className: 'uc-host', 'data-busy': busy ? '' : undefined })
+}
+
+/** The whole dashboard inside the app: core page header, core segmented controls for page and period, Usagecast's content. */
 function UsagePage() {
   const t = usePluginI18n(ID)
-  const { data, error, dataUpdatedAt } = useSummary()
-  const w = windows(data)
-  const accounts = manyAccounts(data)
-  const jobs = Array.isArray(data?.jobs) ? data.jobs : []
-  const winRow = (key, win, label, isWeek) =>
-    row(key, [jsxs('div', { className: 'uc-line', children: [jsx('span', { children: label }), usedLine(t, win)] }), jsx(Bar, { win }), verdict(t, win, isWeek)], toneOf(win))
+  const { locale } = useI18n()
+  const [u, setU] = useState('/')
+  const [trail, setTrail] = useState([])
+  const lang = String(locale || 'en').slice(0, 2)
+  const { data, error, isPlaceholderData } = usePage(u, lang)
+  const style = useStyle()
+  const dashboard = useSummary().data?.dashboard_url
+  const outside = path => dashboard && openDashboard(dashboard.replace(/\/$/, '') + path)
+  const scrollTop = () => document.querySelector('.uc-stage')?.scrollTo({ top: 0 })
+
+  const go = href => {
+    const url = new URL(href, `${BASE}${u}`)
+    if (url.origin !== BASE) return openDashboard(url.href)
+    const next = url.pathname + url.search
+    if (!READ_PAGES.test(decodeURIComponent(url.pathname))) return outside(next) // settings, wrapped: Usagecast's own
+    if (next === u) return
+    setTrail(tr => [...tr.slice(-30), u])
+    setU(next)
+    scrollTop()
+  }
+  const back = () => {
+    setU(trail.at(-1) ?? '/')
+    setTrail(tr => tr.slice(0, -1))
+    scrollTop()
+  }
+  const period = k => {
+    const url = new URL(u, BASE)
+    url.searchParams.set('p', k)
+    go(url.pathname + url.search)
+  }
+  const p = data?.p
+  const nav = Array.isArray(data?.nav) ? data.nav : []
+  const periods = Array.isArray(data?.periods) ? data.periods : []
+  const ready = data && typeof data.body === 'string' && style.data?.css
 
   return jsx('section', {
     className: 'uc-page',
@@ -429,34 +531,42 @@ function UsagePage() {
             children: jsxs('div', {
               className: 'portal-page-header-title',
               children: [
-                jsx('h1', { children: t('title') }),
-                jsx('div', { className: 'portal-page-header-description', children: t('description') }),
-                data?.dashboard_url && jsx('div', { className: 'portal-page-header-actions', children: jsx(OpenButton, { t, url: data.dashboard_url }) })
+                jsx('h1', { children: data ? toText(data.title) : t('title') }),
+                data?.sub && jsx('div', { className: 'portal-page-header-description', children: toText(data.sub) }),
+                jsxs('div', {
+                  className: 'portal-page-header-actions',
+                  children: [
+                    trail.length > 0 &&
+                      jsxs(Button, { size: 'sm', variant: 'ghost', onClick: back, children: [jsx(Codicon, { name: 'arrow-left', size: '0.75rem' }), t('back')] }),
+                    dashboard && jsx(OpenButton, { t, url: dashboard.replace(/\/$/, '') + u })
+                  ]
+                })
               ]
             })
           })
         }),
-        !data && jsx('div', { className: 'uc-state', children: error ? jsx(ErrorState, { title: t('down'), description: error.message }) : jsx(Loader, { label: t('loading') }) }),
-        data &&
-          jsxs(Section, {
-            title: t('plan'),
-            meta: dataUpdatedAt ? t('read', span(t, (Date.now() - dataUpdatedAt) / 1000)) : null,
-            children: [winRow('week', w.week, t('weekLong'), true), winRow('five', w.five, t('fiveLong'))]
-          }),
-        accounts && jsx(Section, { title: t('accounts'), children: accounts.map((a, i) => row(`${a.label}-${i}`, jsx(AccountLine, { t, a }))) }),
-        data &&
-          jsxs(Section, {
-            title: t('activity'),
+        nav.length > 0 &&
+          jsxs('div', {
+            className: 'uc-bar',
             children: [
-              row('agents', pair(t('agents'), num(data.agents) ?? '–')),
-              row('cost', pair(t('cost'), money(data.week_cost_usd))),
-              jobs.length
-                ? jobs.map((j, i) =>
-                    row(`job-${j.name}-${i}`, [pair(String(j.name ?? '?'), num(j.pct) === null ? '' : pct(j.pct)), num(j.pct) !== null && jsx(Bar, { win: { used: j.pct } })])
-                  )
-                : row('jobs', pair(t('jobs'), jsx('span', { className: 'uc-muted', children: t('noJobs') })))
+              jsx(SegmentedControl, {
+                sizing: 'content',
+                value: data.active,
+                options: nav.map(([id, label]) => ({ id, label })),
+                onChange: href => go(p ? `${href}?p=${encodeURIComponent(p)}` : href)
+              }),
+              periods.length > 0 && jsx(SegmentedControl, { sizing: 'content', value: p, options: periods.map(([id, label]) => ({ id, label })), onChange: period })
             ]
-          })
+          }),
+        !ready &&
+          jsx('div', {
+            className: 'uc-state',
+            children:
+              error || style.error
+                ? jsx(ErrorState, { title: t('down'), description: (error || style.error).message })
+                : jsx(Loader, { label: t('loading') })
+          }),
+        ready && jsx(Embedded, { css: style.data.css, html: data.body, busy: isPlaceholderData, onGo: go })
       ]
     })
   })
@@ -465,7 +575,7 @@ function UsagePage() {
 export default {
   id: ID,
   name: 'Usagecast',
-  description: 'Plan allowance in the status bar, a ::usage chat card and a usage page.',
+  description: 'Plan allowance in the status bar, a ::usage chat card and the whole Usagecast dashboard as a page.',
   register(ctx) {
     api = ctx
     ctx.i18n.register(STRINGS)

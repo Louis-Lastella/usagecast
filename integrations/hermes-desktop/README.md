@@ -9,14 +9,17 @@ It shows the Usagecast summary inside the app:
   account changes
 - a live usage card in the chat: the agent writes `::usage` alone on a line (the bundled skill
   tells it when)
-- a usage page in the rail, built from the app's own page header, sections and cards: plan
-  allowance with forecast, accounts, agents, weekly cost and background jobs
+- a usage page in the rail with the whole dashboard: overview, history, details, sessions,
+  projects and every single session, switched with the app's own controls for page and period
 
 Everything in the app wears the app's look and wording ("Plan allowance", "45 % used · resets
-in 2 h"); the Usagecast dashboard keeps its own design and opens outside the app.
+in 2 h"). The usage page shows Usagecast's own pages (`?embed=1` returns just their content) in a
+shadow root, with Usagecast's colours, type and radii swapped for the app's; links stay in the
+page. Settings and the monthly review open in the dashboard itself.
 
 The app gets the data through the Hermes backend it is already connected to
-(`/api/plugins/usagecast/summary`), so the desktop needs no network route to Usagecast.
+(`/api/plugins/usagecast/summary`, `/page`, `/style`), so the desktop needs no network route to
+Usagecast. `/page` forwards only the read-only pages.
 
 ## Install
 

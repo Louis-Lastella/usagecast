@@ -2582,6 +2582,10 @@ def limits_card(week_cost, split=None):
 
 def layout(title, active, p, h1, sub, body, tabs=True, keep=None, back=""):
     """h1 and sub are already escaped. keep: filters that survive a period switch. back: link above the title."""
+    if getattr(_req, "embed", False):   # Hermes Desktop draws header, page switch and periods itself: content only
+        return json.dumps({"title": h1, "sub": sub, "body": back + body, "active": active, "p": p,
+                           "nav": [[href, tr(name)] for _, items in NAV for href, name in items],
+                           "periods": [[k, tr("period." + k)] for k in PERIODS] if tabs else []})
     nav = "".join(f'<div class="grp">{tr(g)}</div>' + "".join(
         f'<a href="{link(href, p=p)}"{" class=on aria-current=page" if href == active else ""}>'
         f'<svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[href]}</svg>{tr(name)}</a>' for href, name in items) for g, items in NAV)
@@ -3929,7 +3933,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         wanted = (q.get("lang") or [""])[0]
-        _req.lang, _req.url = pick_lang(wanted, self.headers), self.path
+        _req.lang, _req.url, _req.embed = pick_lang(wanted, self.headers), self.path, bool(q.get("embed"))
         self.cookie = f"lang={wanted}; Path=/; Max-Age=31536000; SameSite=Lax" if wanted in LOC else None
         if q.get("from") and q.get("to"):
             q["p"] = [f'{q["from"][0]}..{q["to"][0]}']   # the custom-range form
@@ -3972,11 +3976,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(500)
         if body is None:
             return self.send_error(404)
-        self.send(body.encode(), "text/html; charset=utf-8")
+        self.send(body.encode(), "application/json" if _req.embed else "text/html; charset=utf-8")
 
     def do_POST(self):
         """Only /settings: saves the form's section, then runs the button's action (set up, new topic, test, use this address)."""
-        _req.lang, _req.url = pick_lang("", self.headers), self.path
+        _req.lang, _req.url, _req.embed = pick_lang("", self.headers), self.path, False
         n = self.headers.get("Content-Length", "0")
         if urlparse(self.path).path == "/api/ingest":
             tok = SET["ingest_token"]
@@ -4834,6 +4838,12 @@ def selftest():
                 return err.code
         assert post("http://evil.example") == 403 and SET["theme"] == "system"
         here = f"http://127.0.0.1:{srv.server_port}"
+        for path in ("/", "/history", "/details", "/sessions", "/projects"):   # Hermes Desktop: content only, as JSON
+            r = urllib.request.urlopen(f"{here}{path}?embed=1&lang=de&p=7", timeout=60)
+            j = json.loads(r.read())
+            assert r.headers["Content-Type"] == "application/json" and j["active"] == path and j["p"] == "7", (path, j.keys())
+            assert "<aside" not in j["body"] and "<html" not in j["body"] and len(j["nav"]) == 5 and len(j["periods"]) == len(PERIODS), path
+        assert "<aside" in urllib.request.urlopen(f"{here}/history", timeout=60).read().decode()   # without embed: the full page
         assert post(here) == 200 and load_settings()["theme"] == "dark"   # 303 to the page
         # Each sub-page saves only its own section: a checkbox missing from its form must not switch off another page's
         flat = [k for ks in SECTIONS.values() for k in ks]
