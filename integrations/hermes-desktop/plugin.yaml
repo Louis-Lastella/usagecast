@@ -1,0 +1,7 @@
+name: usagecast
+label: Usagecast
+version: 0.1.0
+description: >
+  Shows Usagecast (plan usage of your AI subscriptions) inside the Hermes Desktop app:
+  title bar chip with popover, pet messages, a ::usage chat card and a usage page.
+author: Usagecast
