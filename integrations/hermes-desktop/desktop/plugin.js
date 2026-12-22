@@ -24,7 +24,8 @@ import {
   TRANSCRIPT_DIRECTIVE_AREA,
   useI18n,
   usePluginI18n,
-  useQuery
+  useQuery,
+  useQueryClient
 } from '@hermes/plugin-sdk'
 import { useEffect, useRef, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
@@ -416,12 +417,19 @@ function clean(html) {
   return tpl.content
 }
 
+// Pages stay in memory for a while: a page seen or prefetched in the last minute opens from there, older ones show
+// at once and refresh in the background.
+const pageQuery = (u, lang) => ({
+  queryKey: [ID, 'page', u, lang],
+  queryFn: () => api.rest(`/page?${new URLSearchParams({ u, lang })}`, { timeoutMs: 65000 }),
+  staleTime: 60_000,
+  gcTime: 30 * 60_000
+})
+
 function usePage(u, lang) {
   return useQuery({
-    queryKey: [ID, 'page', u, lang],
-    queryFn: () => api.rest(`/page?${new URLSearchParams({ u, lang })}`, { timeoutMs: 65000 }),
+    ...pageQuery(u, lang),
     refetchInterval: 60_000,
-    staleTime: 30_000,
     placeholderData: prev => prev, // keep the old page up while the next one loads
     retry: 1
   })
@@ -506,15 +514,28 @@ function UsagePage() {
     setTrail(tr => tr.slice(0, -1))
     scrollTop()
   }
-  const period = k => {
+  const periodTo = k => {
     const url = new URL(u, BASE)
     url.searchParams.set('p', k)
-    go(url.pathname + url.search)
+    return url.pathname + url.search
   }
   const p = data?.p
+  const navTo = href => (p ? `${href}?p=${encodeURIComponent(p)}` : href)
   const nav = Array.isArray(data?.nav) ? data.nav : []
   const periods = Array.isArray(data?.periods) ? data.periods : []
   const ready = data && typeof data.body === 'string' && style.data?.css
+
+  // Once a page is in, fetch its neighbours (the other pages in this period, this page in the other periods) in the
+  // background, so a switch opens from memory instead of waiting on the round trip through the gateway.
+  const queryClient = useQueryClient()
+  const shown = data && !isPlaceholderData ? `${u} ${p} ${lang}` : ''
+  useEffect(() => {
+    if (!shown) return
+    const next = new Set([...nav.map(([href]) => navTo(href)), ...periods.map(([k]) => periodTo(k))].map(h => new URL(h, BASE)).map(x => x.pathname + x.search))
+    next.delete(u)
+    for (const n of next) queryClient.prefetchQuery(pageQuery(n, lang))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown])
 
   return jsx('section', {
     className: 'uc-page',
@@ -553,9 +574,9 @@ function UsagePage() {
                 sizing: 'content',
                 value: data.active,
                 options: nav.map(([id, label]) => ({ id, label })),
-                onChange: href => go(p ? `${href}?p=${encodeURIComponent(p)}` : href)
+                onChange: href => go(navTo(href))
               }),
-              periods.length > 0 && jsx(SegmentedControl, { sizing: 'content', value: p, options: periods.map(([id, label]) => ({ id, label })), onChange: period })
+              periods.length > 0 && jsx(SegmentedControl, { sizing: 'content', value: p, options: periods.map(([id, label]) => ({ id, label })), onChange: k => go(periodTo(k)) })
             ]
           }),
         !ready &&
