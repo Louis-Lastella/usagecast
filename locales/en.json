@@ -72,6 +72,7 @@
   "chat.topic": "Topic {n}",
   "chat.thread": "Thread",
   "chat.cli": "Terminal",
+  "chat.app": "Desktop app",
   "chat.none": "No chat recorded",
   "origin.cron": "Cron: {name}",
   "proj.hermes": "Hermes itself",

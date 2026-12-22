@@ -204,7 +204,7 @@ def chat_label(ch):
         return ch["name"], ch["ctx"] or (tr("chat.thread") if ch["n"] and ch["kind"] != "topic" else "")
     if ch["kind"] == "topic":
         return tr("chat.topic", n=ch["n"]), ch["ctx"]
-    return {"cron": tr("untitled"), "cli": tr("chat.cli")}.get(ch["kind"]) or ch["id"] or tr("chat.none"), ch["ctx"]
+    return {"cron": tr("untitled"), "cli": tr("chat.cli"), "app": tr("chat.app")}.get(ch["kind"]) or ch["id"] or tr("chat.none"), ch["ctx"]
 
 
 def bot_chat(x):
@@ -629,6 +629,8 @@ def chat_index(c):
             out[sid] = (plat, dict(key=f"{plat}:{cid}:{th}", name=topics.get((cid, th), ""), ctx=name, kind="topic", n=th, id=cid))
         else:
             head, _, last = name.rpartition(" / ")
+            if plat == "local":   # desktop app: chat_id is the session's own 70-character id, it names nothing
+                cid, ct = "", "app"
             out[sid] = (plat, dict(key=f"{plat}:{cid}:{th}", name=last, ctx=head, kind=ct or ("cli" if plat == "cli" else ""), n=th, id=cid))
     for sid, (src, _, par, *_r) in raw.items():
         hops = 0
@@ -4264,7 +4266,8 @@ def selftest_chats():
         ("h", "subagent", "H", 8, "g", None, None, None, None, None),     # a subagent's subagent
         ("i", "slack", "I", 9, None, "C1", "group", "171.2", None, json.dumps({"platform": "slack", "chat_id": "C1", "chat_type": "group",
          "chat_name": "#ops", "thread_id": "171.2"})),
-        ("j", "subagent", "J", 10, "gone", None, None, None, None, None)])
+        ("j", "subagent", "J", 10, "gone", None, None, None, None, None),
+        ("k", "gui", None, 11, None, "local-" + "ab" * 32, "dm", None, None, json.dumps({"platform": "local", "chat_id": "local-" + "ab" * 32, "chat_type": "dm"}))])
     ci = chat_index(db)
     lab = lambda k: chat_label(ci[k][1])
     assert [lab(k) for k in "abcdfi"] == [("Shop", "Sam"), ("Shop", "Sam"), ("Topic 9", "Sam"), ("release", "Guild / #dev"), ("Sam", ""),
@@ -4272,6 +4275,7 @@ def selftest_chats():
     assert ci["a"][1]["key"] == ci["b"][1]["key"] == "telegram:42:7" and ci["d"][0] == "discord" and ci["f"][1]["key"] == "telegram:42:"
     assert ci["e"] == ("cron", {**NOCHAT, "key": "cron:Daily report", "name": "Daily report", "kind": "cron"})
     assert ci["g"] == ci["h"] == ("subagent", ci["b"][1]) and ci["j"] == ("subagent", NOCHAT) and lab("j") == ("No chat recorded", "")
+    assert lab("k") == ("Desktop app", "") and ci["k"][1]["key"] == "local::"
     old_db = test_db()[0]   # an older Hermes without the chat columns
     assert chat_index(old_db)["s"] == ("telegram", {**NOCHAT, "key": "telegram::"}) and chat_index(old_db)["c"][1]["name"] == "Daily report"
     sess = {k: dict(agent="w" if k in "gh" else "", src="x", platform=ci[k][0], chat=ci[k][1], cost=float(n)) for n, k in enumerate("abcdegh", 1)}

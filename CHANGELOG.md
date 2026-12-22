@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 3.19.2 - 2026-12-22
+
+- Right now: sessions from the desktop app show "Desktop app" instead of their 70-character id, which ran past the
+  card edge on phones. Long words in that card now wrap.
+
 ## 3.19.1 - 2026-12-10
 
 - Phones: the step-by-step table of a session is a list of small two-line rows (time and cost, then history and
