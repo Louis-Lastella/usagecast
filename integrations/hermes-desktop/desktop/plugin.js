@@ -17,7 +17,7 @@ import {
   usePluginI18n,
   useQuery
 } from '@hermes/plugin-sdk'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 const ID = 'usagecast'
@@ -53,6 +53,12 @@ const STRINGS = {
     noJobs: 'Nothing running.',
     ofWeek: 'of the week',
     chip: 'Usage (Usagecast)',
+    urlLabel: 'Usagecast address on this computer',
+    urlHint: 'The page shows the full dashboard. Enter the address this computer reaches Usagecast at.',
+    save: 'Show dashboard',
+    badUrl: 'Enter an address starting with https:// or http://',
+    change: 'Change address',
+    summaryOnly: 'Summary',
     petCross: (w, p) => `${w} at ${p} %.`,
     petLimit: w => `${w} is full.`,
     petSwitch: a => `Now running on ${a}.`,
@@ -88,6 +94,12 @@ const STRINGS = {
     noJobs: 'Gerade läuft nichts.',
     ofWeek: 'der Woche',
     chip: 'Usage (Usagecast)',
+    urlLabel: 'Usagecast-Adresse auf diesem Computer',
+    urlHint: 'Die Seite zeigt das ganze Dashboard. Trag die Adresse ein, unter der dieser Computer Usagecast erreicht.',
+    save: 'Dashboard zeigen',
+    badUrl: 'Adresse mit https:// oder http:// eintragen',
+    change: 'Adresse ändern',
+    summaryOnly: 'Kurzfassung',
     petCross: (w, p) => `${w} bei ${p} %.`,
     petLimit: w => `${w} ist voll.`,
     petSwitch: a => `Läuft jetzt auf ${a}.`,
@@ -155,6 +167,13 @@ const CSS = `
 .uc-kpi span{font-size:11.5px;color:var(--ui-text-quaternary)}
 .uc-job{display:grid;grid-template-columns:1fr 80px 44px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--ui-stroke-tertiary)}
 .uc-job:first-child{border-top:0}
+.uc-frame{display:flex;flex-direction:column;height:100%}
+.uc-bar{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:6px 10px;border-bottom:1px solid var(--ui-stroke-tertiary)}
+.uc-frame iframe{flex:1;width:100%;border:0;background:transparent}
+.uc-setup{display:flex;flex-direction:column;gap:8px;max-width:520px;margin-bottom:22px}
+.uc-input{height:32px;padding:0 10px;border-radius:4px;border:1px solid var(--ui-stroke-secondary);background:none;color:var(--ui-text-primary);font-size:13px}
+.uc-input:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}
+.uc-err{font-size:12px;color:var(--ui-red)}
 .uc-job>span:last-child{text-align:right;color:var(--ui-text-tertiary);font-variant-numeric:tabular-nums}
 `
 
@@ -389,7 +408,54 @@ function UsageCard() {
   })
 }
 
+const okUrl = v => typeof v === 'string' && /^https?:\/\/[^\s"'<>]+$/.test(v.trim())
+
+/** The full Usagecast dashboard in the page; until this computer knows its address, a setup row + the summary. */
 function UsagePage() {
+  const t = usePluginI18n(ID)
+  const { data } = useSummary()
+  const [url, setUrl] = useState(() => api.storage.get('url', ''))
+  const [draft, setDraft] = useState(null)
+  const src = okUrl(url) ? url.trim() : okUrl(data?.dashboard_url) ? data.dashboard_url : ''
+  if (src && draft === null) {
+    return jsxs('div', {
+      className: 'uc-frame',
+      children: [
+        jsxs('div', {
+          className: 'uc-bar',
+          children: [
+            jsx('button', { type: 'button', className: 'uc-btn', onClick: () => setDraft(src), children: t('change') }),
+            jsx('button', { type: 'button', className: 'uc-btn', onClick: () => openDashboard(src), children: `${t('openDashboard')} ↗` })
+          ]
+        }),
+        jsx('iframe', { src, title: 'Usagecast', referrerPolicy: 'no-referrer' }, src)
+      ]
+    })
+  }
+  const value = draft ?? ''
+  const save = e => {
+    e.preventDefault()
+    if (!okUrl(value)) return
+    api.storage.set('url', value.trim())
+    setUrl(value.trim())
+    setDraft(null)
+  }
+  return jsx(SummaryPage, {
+    setup: jsxs('form', {
+      className: 'uc-setup',
+      onSubmit: save,
+      children: [
+        jsx('label', { htmlFor: 'uc-url', children: t('urlLabel') }),
+        jsx('div', { className: 'uc-muted', children: t('urlHint') }),
+        jsx('input', { id: 'uc-url', className: 'uc-input', type: 'url', placeholder: 'https://', value, onChange: e => setDraft(e.target.value) }),
+        value && !okUrl(value) && jsx('div', { className: 'uc-err', children: t('badUrl') }),
+        jsx('div', { className: 'uc-actions', children: jsx('button', { type: 'submit', className: 'uc-btn', disabled: !okUrl(value), children: t('save') }) })
+      ]
+    })
+  })
+}
+
+function SummaryPage({ setup }) {
   const t = usePluginI18n(ID)
   const { data, error } = useSummary()
   const w = windows(data)
@@ -398,6 +464,7 @@ function UsagePage() {
     className: 'uc-page',
     children: [
       jsx('h1', { children: t('title') }),
+      setup,
       !data && jsx('div', { className: 'uc-muted', children: error ? `${t('down')} ${error.message || ''}` : t('loading') }),
       data &&
         jsxs('div', {
