@@ -4962,6 +4962,11 @@ def selftest():
         save_ingest("mac-2", None, [[n0, "claude-opus-5-5", 10, 0, 0, 0, 0]], n0)
         save_ingest("mac-2", n0 + 3600, [[n0 + 3600, "claude-opus-5-5", 10, 0, 0, 0, 0]], n0 + 3600)
         assert [h for h, _ in read_json(DATA / "ingest" / "mac-2.json")["hours"]] == [n0, n0 + 3600]
+        try:   # a write that breaks off halfway keeps the old file and leaves no temp file
+            write_json(DATA / "ingest" / "mac-2.json", {"hours": [], "x": object()})
+            raise AssertionError("broken write went through")
+        except TypeError:
+            assert len(read_json(DATA / "ingest" / "mac-2.json")["hours"]) == 2
         assert not list((DATA / "ingest").glob("*.tmp"))
         (DATA / "ingest" / "mac-2.json").unlink()
         assert urllib.request.urlopen(f"http://127.0.0.1:{srv.server_port}/cc-report.py", timeout=30).read().startswith(b"#!/usr/bin/env python3")

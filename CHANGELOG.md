@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## 3.21.1 - 2026-12-25
+## 3.21.1 - 2027-01-01
 
 - Fixed: state files (ingest history, guard, sent alerts, fx, bots, Telegram, forecast, accounts) are written through a
   temp file of their own and then swapped in, so a crash or a full disk keeps the old file instead of leaving half a new
